@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IATA Codes Quiz – Stable Version</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .quiz-box {
+      background: rgba(0,0,0,0.8);
+      padding: 24px;
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+    }
+    h1 { text-align: center; margin-bottom: 6px; }
+    .section { text-align: center; font-size: 14px; opacity: 0.9; margin-bottom: 8px; }
+    .question { font-size: 18px; margin-bottom: 12px; }
+    button {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      background: #1abc9c;
+      color: #000;
+    }
+    button:hover { background: #16a085; }
+    .feedback { margin-top: 8px; min-height: 22px; }
+    .score { margin-top: 6px; text-align: center; font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="quiz-box">
+  <h1>✈️ IATA Quiz</h1>
+  <div id="section" class="section"></div>
+  <div id="question" class="question"></div>
+  <div id="choices"></div>
+  <div id="feedback" class="feedback"></div>
+  <div id="score" class="score"></div>
+  <button onclick="toggleLog()">📋 View Progress</button>
+  <div id="log" style="display:none; max-height:200px; overflow-y:auto; font-size:13px; margin-top:10px; background:#111; padding:10px; border-radius:8px;"></div>
+</div>
+
+<script>
+/* =====================
+   DATA (SECTIONED)
+   ===================== */
+const iataData = [
+  // PH – LUZON
+  { label: "Ninoy Aquino International Airport", code: "MNL", section: "PH – Luzon" },
+  { label: "Clark International Airport", code: "CRK", section: "PH – Luzon" },
+  { label: "Laoag International Airport", code: "LAO", section: "PH – Luzon" },
+  { label: "Basco Airport", code: "BSO", section: "PH – Luzon" },
+  { label: "Baler Airport", code: "BQA", section: "PH – Luzon" },
+  { label: "Tuguegarao Airport", code: "TUG", section: "PH – Luzon" },
+  { label: "Virac Airport", code: "VRC", section: "PH – Luzon" },
+
+  // PH – VISAYAS
+  { label: "Mactan–Cebu International Airport", code: "CEB", section: "PH – Visayas" },
+  { label: "Iloilo International Airport", code: "ILO", section: "PH – Visayas" },
+  { label: "Bacolod–Silay International Airport", code: "BCD", section: "PH – Visayas" },
+  { label: "Kalibo International Airport", code: "KLO", section: "PH – Visayas" },
+  { label: "Tagbilaran Airport", code: "TAG", section: "PH – Visayas" },
+  { label: "Tacloban Airport", code: "TAC", section: "PH – Visayas" },
+  { label: "Dumaguete Airport", code: "DGT", section: "PH – Visayas" },
+  { label: "Ormoc Airport", code: "OMC", section: "PH – Visayas" },
+
+  // PH – MINDANAO
+  { label: "Francisco Bangoy International Airport", code: "DVO", section: "PH – Mindanao" },
+  { label: "Cagayan de Oro (Laguindingan) Airport", code: "CGY", section: "PH – Mindanao" },
+  { label: "Zamboanga International Airport", code: "ZAM", section: "PH – Mindanao" },
+  { label: "General Santos International Airport", code: "GES", section: "PH – Mindanao" },
+  { label: "Butuan Airport", code: "BXU", section: "PH – Mindanao" },
+  { label: "Dipolog Airport", code: "DPL", section: "PH – Mindanao" },
+  { label: "Pagadian Airport", code: "PAG", section: "PH – Mindanao" },
+  { label: "Siargao Airport", code: "IAO", section: "PH – Mindanao" },
+
+  // INTERNATIONAL
+  { label: "Dubai International Airport", code: "DXB", section: "International" },
+  { label: "Singapore Changi Airport", code: "SIN", section: "International" },
+  { label: "Tokyo Haneda Airport", code: "HND", section: "International" },
+  { label: "Incheon International Airport", code: "ICN", section: "International" },
+  { label: "Hong Kong International Airport", code: "HKG", section: "International" },
+  { label: "London Heathrow Airport", code: "LHR", section: "International" },
+  { label: "Los Angeles International Airport", code: "LAX", section: "International" },
+  { label: "John F. Kennedy International Airport", code: "JFK", section: "International" },
+
+  // AIRLINES
+  { label: "Philippine Airlines", code: "PR", section: "Airlines" },
+  { label: "Cebu Pacific", code: "5J", section: "Airlines" },
+  { label: "Emirates", code: "EK", section: "Airlines" },
+  { label: "Singapore Airlines", code: "SQ", section: "Airlines" },
+  { label: "Qatar Airways", code: "QR", section: "Airlines" }
+];
+
+/* =====================
+   QUIZ ENGINE (FIXED)
+   ===================== */
+let score = 0;
+let answerLog = [];
+let round = 0;
+let index = 0;
+let shuffled = [];
+
+function shuffle(array) {
+  for (let i = array.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [array[i], array[j]] = [array[j], array[i]];
+  }
+  return array;
+}
+
+function resetQuizPool() {
+  shuffled = shuffle([...iataData]);
+  index = 0;
+}
+
+function getNextItem() {
+  if (index >= shuffled.length) {
+    resetQuizPool(); // only reshuffle AFTER full cycle
+  }
+  return shuffled[index++];
+}
+
+function loadQuestion() {
+  document.getElementById("feedback").innerHTML = "";
+  round++;
+
+  const item = getNextItem();
+  const askForCode = Math.random() < 0.5;
+
+  document.getElementById("section").innerText = `Section: ${item.section}`;
+
+  const correctAnswer = askForCode ? item.code : item.label;
+  const questionText = askForCode
+    ? `What is the IATA code for <strong>${item.label}</strong>?`
+    : `<strong>${item.code}</strong> belongs to which airport or airline?`;
+
+  const distractors = shuffle(
+    iataData.filter(d => askForCode ? d.code !== item.code : d.label !== item.label)
+  ).slice(0, 3);
+
+  const options = shuffle([
+    correctAnswer,
+    ...distractors.map(d => askForCode ? d.code : d.label)
+  ]);
+
+  document.getElementById("question").innerHTML = questionText;
+  const choicesDiv = document.getElementById("choices");
+  choicesDiv.innerHTML = "";
+
+  options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.textContent = opt;
+    btn.onclick = () => handleAnswer(opt, correctAnswer);
+    choicesDiv.appendChild(btn);
+  });
+
+  document.getElementById("score").innerText = `Score: ${score} | Round: ${round} | Pool: ${iataData.length}`;
+}
+
+function handleAnswer(selected, correct) {
+  const currentQ = document.getElementById("question").innerText;
+  const section = document.getElementById("section").innerText;
+
+  answerLog.push({
+    round,
+    section,
+    question: currentQ,
+    selected,
+    correct,
+    isCorrect: selected === correct
+  });
+(selected, correct) {
+  const fb = document.getElementById("feedback");
+  if (selected === correct) {
+    score++;
+    fb.innerHTML = "✅ Correct!";
+    fb.style.color = "#2ecc71";
+    setTimeout(loadQuestion, 700);
+  } else {
+    fb.innerHTML = `❌ Wrong. Correct answer: <strong>${correct}</strong>`;
+    fb.style.color = "#e74c3c";
+
+    setTimeout(loadQuestion, 1300);
+  }
+}
+
+resetQuizPool();
+loadQuestion();
+
+function toggleLog() {
+  const logDiv = document.getElementById("log");
+  if (logDiv.style.display === "none") {
+    logDiv.style.display = "block";
+    renderLog();
+  } else {
+    logDiv.style.display = "none";
+  }
+}
+
+function renderLog() {
+  const logDiv = document.getElementById("log");
+  logDiv.innerHTML = answerLog.map(entry => {
+    return `
+      <div style="margin-bottom:6px;">
+        <strong>Round ${entry.round}</strong> — ${entry.section}<br>
+        ${entry.question}<br>
+        Your answer: <span style="color:${entry.isCorrect ? '#2ecc71' : '#e74c3c'}">${entry.selected}</span><br>
+        ${entry.isCorrect ? '' : `Correct: <strong>${entry.correct}</strong>`}
+      </div>
+    `;
+  }).join('');
+}
+</script>
+</body>
+</html>
